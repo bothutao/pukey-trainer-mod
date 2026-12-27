@@ -7,7 +7,7 @@ Lua 5.5.1 · Dear ImGui 1.93.1 · Windows x64 · **v0.31.6**
 [Lua API](LUA_API.md) ·
 [第三方声明](THIRD_PARTY_NOTICES.md)
 
-> 仅用于本地单机游戏，不是独立游戏，也不适用于联机。截图、游戏名称、角色和商标归其各自权利人所有。
+> 仅用于本地单机游戏，不适用于联机。截图、游戏名称、角色和商标归其各自权利人所有。
 
 ![主界面 · 酒量](docs/screenshots/main.png)
 
