@@ -1,0 +1,20 @@
+# build output
+dll/build*/
+.vs/
+*.user
+*.obj
+*.pch
+*.pdb
+*.ilk
+
+# local experiments / logs / private notes
+notes/
+backups/
+ct/
+reference/
+dist/
+*.log
+
+# Python
+__pycache__/
+*.pyc

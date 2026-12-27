@@ -1,0 +1,23 @@
+-- v0.15.0 event/hotkey self-test. Display/log only, no game state changes.
+pgst.log("events_test.lua loaded, " .. _VERSION)
+
+pgst.on_event("cups_ready", function()
+  pgst.log("events_test EVENT cups_ready")
+end)
+pgst.on_event("cups_lost", function()
+  pgst.log("events_test EVENT cups_lost")
+end)
+pgst.on_event("hand_changed", function(count)
+  pgst.log("events_test EVENT hand_changed count=" .. tostring(count))
+end)
+pgst.on_event("drink", function(side, current)
+  pgst.log(string.format("events_test EVENT drink side=%s current=%s", tostring(side), tostring(current)))
+end)
+-- F8 = 0x77. Callback only active while the game window is foreground.
+pgst.on_key(0x77, function(vk)
+  pgst.log(string.format("events_test EVENT on_key vk=0x%X (F8)", vk))
+end)
+pgst.after(800, function()
+  local cups = game.glasses()
+  pgst.log(string.format("events_test armed: version=%s cups=%d", tostring(pgst.version()), cups and #cups or -1))
+end)

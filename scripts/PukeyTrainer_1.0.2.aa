@@ -1,0 +1,77 @@
+// PUKEY GODDESS SHOT TRICK 1.0.2.3104 - DrinkStatus hook (CE Auto Assembler)
+// Tested in Cheat Engine 7.6 / x64.
+//
+// Hook site (RVA 0x4DAA258):
+//   mov [rsi+00000124],eax   ; AlcoholCurrent = max(0, old + delta)
+// RSI = UBCS_DrinkerStatusComponent* (same vtable for player and opponent).
+//
+// Identity is learned once per process and then sticky (pointer compare).
+// Unknown component classification uses its owner actor's vtable (RSI+0x20 -> outer actor):
+//   player actor vtable RVA = 0x78C1940  (== PAW_HOOK_SITE + 0x2B176E8)
+//   opponent actor vtable   = 0x78C0C48
+// This is independent of AlcoholMax, so level-ups / soul bonuses do not break it.
+//
+// Player branch:
+//   PAW_PLAYER_STATUS = rsi
+//   eax = 0  -> [rsi+0x124] (AlcoholCurrent) becomes 0
+//   game then recomputes [rsi+0x130] (pct) as 0
+//
+// The hook also stores every drinker's rsi in PAW_LAST_STATUS.
+
+[ENABLE]
+aobscanmodule(PAW_HOOK_SITE, PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe, 89 86 24 01 00 00 85 C9 7E 34 66 0F 6E C8)
+alloc(PAW_CAVE, 1024, PAW_HOOK_SITE)
+alloc(PAW_PLAYER_STATUS, 8)
+alloc(PAW_OTHER_STATUS, 8)
+alloc(PAW_LAST_STATUS, 8)
+registersymbol(PAW_HOOK_SITE)
+registersymbol(PAW_CAVE)
+registersymbol(PAW_PLAYER_STATUS)
+registersymbol(PAW_OTHER_STATUS)
+registersymbol(PAW_LAST_STATUS)
+label(paw_return)
+label(paw_do_player)
+label(paw_do_other)
+
+PAW_CAVE:
+  mov [PAW_LAST_STATUS], rsi
+  cmp rsi, qword ptr [PAW_PLAYER_STATUS]
+  je paw_do_player
+  cmp rsi, qword ptr [PAW_OTHER_STATUS]
+  je paw_do_other
+  push rax
+  push r11
+  mov rax, qword ptr [rsi+00000020]
+  mov rax, qword ptr [rax]
+  mov r11, PAW_HOOK_SITE+2B176E8
+  cmp rax, r11
+  pop r11
+  pop rax
+  je paw_do_player
+  mov [PAW_OTHER_STATUS], rsi
+paw_do_other:
+  mov [rsi+00000124], eax
+  jmp paw_return
+paw_do_player:
+  mov [PAW_PLAYER_STATUS], rsi
+  xor eax, eax
+  mov [rsi+00000124], eax
+  jmp paw_return
+
+PAW_HOOK_SITE:
+  jmp PAW_CAVE
+  nop
+paw_return:
+
+[DISABLE]
+PAW_HOOK_SITE:
+  db 89 86 24 01 00 00
+unregistersymbol(PAW_HOOK_SITE)
+unregistersymbol(PAW_CAVE)
+unregistersymbol(PAW_PLAYER_STATUS)
+unregistersymbol(PAW_OTHER_STATUS)
+unregistersymbol(PAW_LAST_STATUS)
+dealloc(PAW_CAVE)
+dealloc(PAW_PLAYER_STATUS)
+dealloc(PAW_OTHER_STATUS)
+dealloc(PAW_LAST_STATUS)

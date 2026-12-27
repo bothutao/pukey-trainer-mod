@@ -1,0 +1,47 @@
+// 酒鬼女神的酒诡 1.0.2.3104 (temporary, discovery-gated by player max == 15)
+// 钩住 UBCS_DrinkerStatusComponent 的饮酒写入点 (RVA 0x4DAA258)
+//   mov [rsi+00000124], eax   ; AlcoholCurrent = max(0, old + delta)
+// 当 rsi 指向的我方 StatusComponent (max == 15) 时:
+//   * 记录 rsi 到 paw_player_status
+//   * 把这次写入的 eax 清零 -> [rsi+0x124] = 0, 后续 pct 也按 0 重新算
+// paw_last_status 每次饮酒都记录，用于检查/调试.
+//
+// NOTE: 这是构建草稿；永久分类方式之后可能改为启动时扫描或 UI 绑定.
+
+[ENABLE]
+aobscanmodule(paw_write, PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe, 89 86 24 01 00 00 85 C9 7E 34 66 0F 6E C8)
+alloc(paw_cave, $400)
+alloc(paw_player_status, 8)
+alloc(paw_last_status, 8)
+registersymbol(paw_player_status)
+registersymbol(paw_last_status)
+registersymbol(paw_write)
+label(paw_return)
+label(paw_not_player)
+
+paw_cave:
+  mov [paw_last_status], rsi
+  cmp dword ptr [rsi+0000012C], 0000000F
+  jne paw_not_player
+  mov [paw_player_status], rsi
+  xor eax, eax
+  mov [rsi+00000124], eax
+  jmp paw_return
+paw_not_player:
+  mov [rsi+00000124], eax
+  jmp paw_return
+
+paw_write:
+  jmp paw_cave
+  nop
+paw_return:
+
+[DISABLE]
+paw_write:
+  db 89 86 24 01 00 00
+unregistersymbol(paw_write)
+unregistersymbol(paw_player_status)
+unregistersymbol(paw_last_status)
+dealloc(paw_cave)
+dealloc(paw_player_status)
+dealloc(paw_last_status)
