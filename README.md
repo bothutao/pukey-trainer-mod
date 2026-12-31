@@ -1,4 +1,4 @@
-# PGST Mod
+# PGST Mod — 《酒鬼女神的酒诡》
 
 **《酒鬼女神的酒诡》**（PUKEY GODDESS SHOT TRICK）单机本地增强 Mod  
 Lua 5.5.1 · Dear ImGui 1.93.1 · Windows x64 · **v0.31.8**

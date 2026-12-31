@@ -2,7 +2,7 @@
 
 当前版本：**v0.31.8**（原生 MP3 音频 + 起始秒/seek + A8 新杯识别过滤旧轮残留 + 3D 透视图片变换 + ESP 真 world→screen + CE 式内存值扫描 + …）
 
-> PGST = *Pukey Goddess Shot Trick*；技术类别 Internal Trainer / injected DLL Mod（不是独立客户端）。
+> PGST = *Pukey Goddess Shot Trick*（《酒鬼女神的酒诡》，独立单机游戏）。技术类别：Internal Trainer / injected DLL Mod；这里的 Mod 本身不是独立客户端。
 
 ## v0.31.7：原生独立音频（`ui.load_audio`）
 
