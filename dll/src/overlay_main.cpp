@@ -5710,6 +5710,9 @@ struct LuaVideo {
     double lastTimestampSec = 0.0;
     bool pitchLogged = false;
     bool closed = false;
+    // v0.31.7: ui.load_audio() entries are audio-only (no video texture/frames).
+    // They share this table and the video_* / audio_* control family with ui.load_video().
+    bool audioOnly = false;
     lua_State* owner = nullptr;
     std::vector<unsigned char> pcm;
     WAVEFORMATEX wfx{};
@@ -6023,6 +6026,20 @@ bool LuaVideoStartAudio(LuaVideo& v) {
 
 void LuaVideoTick(LuaVideo& v) {
     if (!v.playing) return;
+    if (v.audioOnly) {
+        // Audio-only entries have no video frames to drive looping. waveOut marks
+        // the WAVEHDR done after the whole PCM buffer has been played; restart it
+        // here when loop is enabled. The Lua music box handles state changes.
+        if (!v.waveOut) { v.playing = false; return; }
+        if (v.waveHdr.dwFlags & WHDR_DONE) {
+            if (v.loop) {
+                if (!LuaVideoStartAudio(v)) v.playing = false;
+            } else {
+                v.playing = false;
+            }
+        }
+        return;
+    }
     const double now = static_cast<double>(GetTickCount64());
     int guard = 0;
     while (v.playing && now >= v.nextDueMs && guard++ < 5) {
@@ -6165,6 +6182,13 @@ int LuaUIVideoPlay(lua_State* L) {
     LuaVideoStopAudio(*v);
     v->playing = false;
     v->paused = false;
+    if (v->audioOnly) {
+        if (!LuaVideoStartAudio(*v)) { lua_pushboolean(L, 0); return 1; }
+        v->playing = true;
+        v->lastTimestampSec = 0.0;
+        lua_pushboolean(L, 1);
+        return 1;
+    }
     if (!LuaVideoSeekToStart(*v)) { lua_pushboolean(L, 0); return 1; }
     v->playing = true;
     v->nextDueMs = static_cast<double>(GetTickCount64()) + v->frameMs;
@@ -6248,6 +6272,55 @@ int LuaUIVideoSize(lua_State* L) {
     lua_pushinteger(L, v->width);
     lua_pushinteger(L, v->height);
     return 2;
+}
+
+// v0.31.7: audio-only playback. Decode the whole track to PCM with Media Foundation
+// (same decoder already used for the audio track of videos), then play via waveOut.
+// Audio ids live in the same table as video ids and use the audio_* aliases below.
+int LuaUILoadAudio(lua_State* L) {
+    const char* utf8Path = luaL_checkstring(L, 1);
+    const std::wstring wide = ConfigPathUtf8ToWide(utf8Path);
+    if (wide.empty() || GetFileAttributesW(wide.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        Log("LUA: load_audio failed path=%s (file not found)", utf8Path);
+        lua_pushnil(L);
+        return 1;
+    }
+    const std::string key = std::string("audio:") + utf8Path;
+    for (size_t i = 0; i < g_luaVideos.size(); ++i) {
+        if (!g_luaVideos[i]->closed && g_luaVideos[i]->key == key) {
+            lua_pushinteger(L, static_cast<lua_Integer>(i + 1));
+            return 1;
+        }
+    }
+    if (!LuaMfEnsureStarted()) {
+        Log("LUA: load_audio MF not started path=%s", utf8Path);
+        lua_pushnil(L);
+        return 1;
+    }
+    auto v = std::make_unique<LuaVideo>();
+    v->key = key;
+    v->path = wide;
+    v->owner = L;
+    v->audioOnly = true;
+    v->loop = true;
+    std::string error;
+    const ULONGLONG started = GetTickCount64();
+    if (!LuaOpenAudioReader(*v, error)) {
+        Log("LUA: load_audio failed path=%s: %s", utf8Path, error.c_str());
+        lua_pushnil(L);
+        return 1;
+    }
+    v->durationSec = static_cast<double>(v->pcm.size()) /
+                     static_cast<double>(std::max<DWORD>(1u, v->wfx.nAvgBytesPerSec));
+    // The PCM is already fully decoded; keep no extra media source handles.
+    v->audioReader.Reset();
+    const size_t id = g_luaVideos.size() + 1;
+    Log("LUA: loaded audio path=%s duration=%.2fs rate=%u channels=%u pcm=%zu id=%zu decodeMs=%llu",
+        utf8Path, v->durationSec, v->wfx.nSamplesPerSec, v->wfx.nChannels, v->pcm.size(), id,
+        static_cast<unsigned long long>(GetTickCount64() - started));
+    g_luaVideos.push_back(std::move(v));
+    lua_pushinteger(L, static_cast<lua_Integer>(id));
+    return 1;
 }
 
 int LuaUIDrawVideo(lua_State* L) {
@@ -6579,7 +6652,7 @@ int LuaInputIsForeground(lua_State* L) {
 }
 
 int LuaPgstVersion(lua_State* L) {
-    lua_pushliteral(L, "0.31.6-lua");
+    lua_pushliteral(L, "0.31.7-lua");
     return 1;
 }
 
@@ -6699,6 +6772,11 @@ void LuaRegisterApi(lua_State* L) {
         {"video_pause", LuaUIVideoPause}, {"video_resume", LuaUIVideoResume},
         {"video_is_playing", LuaUIVideoIsPlaying}, {"video_is_paused", LuaUIVideoIsPaused},
         {"video_time", LuaUIVideoTime}, {"video_duration", LuaUIVideoDuration}, {"video_size", LuaUIVideoSize},
+        {"load_audio", LuaUILoadAudio},
+        {"audio_play", LuaUIVideoPlay}, {"audio_stop", LuaUIVideoStop}, {"audio_set_loop", LuaUIVideoSetLoop},
+        {"audio_pause", LuaUIVideoPause}, {"audio_resume", LuaUIVideoResume},
+        {"audio_is_playing", LuaUIVideoIsPlaying}, {"audio_is_paused", LuaUIVideoIsPaused},
+        {"audio_duration", LuaUIVideoDuration},
         {"style_color", LuaUIStyleColor}, {"style_var", LuaUIStyleVar},
         {nullptr, nullptr}
     };
@@ -8226,7 +8304,7 @@ void DrawOverlay() {
         const ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse;
         if (ImGui::Begin("PGST Mod · 酒鬼女神的酒诡", nullptr, flags)) {
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.00f, 0.56f, 0.74f, 1.0f));
-            ImGui::TextUnformatted("PGST Mod  v0.31.6");
+            ImGui::TextUnformatted("PGST Mod  v0.31.7");
             ImGui::PopStyleColor();
 
             const bool hp = (*g_hookPlayerSlot != 0);
@@ -8690,7 +8768,7 @@ DWORD WINAPI InitThread(LPVOID) {
         g_ui[0].lockCurrent ? 1 : 0, g_ui[0].forceMax ? 1 : 0,
         g_ui[1].lockCurrent ? 1 : 0, g_ui[1].forceMax ? 1 : 0,
         g_cupUi.hold[0] ? 1 : 0, g_cupUi.hold[1] ? 1 : 0, g_cupUi.hold[2] ? 1 : 0);
-    Log("PGST Mod v0.31.6 loaded. host=%ls base=%llX self=%p",
+    Log("PGST Mod v0.31.7 loaded. host=%ls base=%llX self=%p",
         hostPath, (unsigned long long)g_moduleBase, g_self);
     if (wcsstr(hostPath, L"PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe") == nullptr) {
         Log("ERROR: wrong host process.");

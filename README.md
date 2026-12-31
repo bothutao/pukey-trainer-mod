@@ -1,7 +1,7 @@
 # PGST Mod
 
 **《酒鬼女神的酒诡》**（PUKEY GODDESS SHOT TRICK）单机本地增强 Mod  
-Lua 5.5.1 · Dear ImGui 1.93.1 · Windows x64 · **v0.31.6**
+Lua 5.5.1 · Dear ImGui 1.93.1 · Windows x64 · **v0.31.7**
 
 [下载最新 Release](https://github.com/bothutao/pukey-trainer-mod/releases/latest) ·
 [Lua API](LUA_API.md) ·
@@ -27,7 +27,7 @@ Lua 5.5.1 · Dear ImGui 1.93.1 · Windows x64 · **v0.31.6**
 
 | 路径 | 内容 |
 | --- | --- |
-| `release/PGSTLauncher.exe` | 单文件启动器。内置 v0.31.6 `PukeyTrainerOverlay.dll`；UAC 管理员权限；启动时检查 `C:\Users\Public\PGSTMod\PukeyTrainerOverlay.dll`，缺失或内容不一致才写入；支持 Steam 启动或注入已运行的游戏 |
+| `release/PGSTLauncher.exe` | 单文件启动器。内置 v0.31.7 `PukeyTrainerOverlay.dll`；UAC 管理员权限；启动时检查 `C:\Users\Public\PGSTMod\PukeyTrainerOverlay.dll`，缺失或内容不一致才写入；支持 Steam 启动或注入已运行的游戏 |
 | `release/PukeyTrainerOverlay.dll` | 独立 overlay DLL，可用于手动注入（Cheat Engine 等）；与启动器内嵌 DLL 相同 |
 | `dll/` | overlay、启动器源码与 CMake 构建脚本 |
 | `LUA_API.md` | Lua API 参考（v0.31.x） |
@@ -45,7 +45,7 @@ Lua 5.5.1 · Dear ImGui 1.93.1 · Windows x64 · **v0.31.6**
 - **A8 新杯过滤**：旧一轮 3 只杯子还残留时（内存里同时有 6/7 只），按 `drinkData+0xA8` 递增序列立即识别新的 3 只。
 - **Lua 5.5.1**：完整的热重载脚本系统；ImGui 控件（Tab/Table/Menu/Popup/Modal/ListBox/Plot…）、样式、自定义字体 Glyph。
 - **图片与动画**：PNG/JPG、GIF、内存纹理、UV、九宫格、**homography 透视四边形**、**世界空间 3D 图片**。
-- **音视频**：Media Foundation NV12 解码 MP4/WebM，自写 NV12→BGRA + CPU 2x 降采样；waveOut 音频；播放/暂停/恢复/停止/循环/时间。
+- **音视频**：Media Foundation NV12 解码 MP4/WebM，自写 NV12→BGRA + CPU 2x 降采样；waveOut 音频；播放/暂停/恢复/停止/循环/时间。**v0.31.7 新增 `ui.load_audio` 原生独立音频（MP3 等直接播，不需要视频轨）**。
 - **内存工具**：任意地址读写、AOB 扫描、CE 风格 `first_scan` / `next_scan`（exact、changed、increased、decreased、range… 可多扫）。
 - **UE 反射**：`ue.find / props / functions / get / call`，可调用 `ProjectWorldLocationToScreen` 等 UFunction。
 - **输入**：绝对/相对鼠标移动、自动左键、锁定位置且可被脚本移动的窗口。

@@ -1,4 +1,4 @@
-# PGST Mod Lua 5.5.1 — v0.31.3（A8 新杯识别过滤旧轮残留 + 3D 透视图片变换 + ESP + …）
+# PGST Mod Lua 5.5.1 — v0.31.7（原生 MP3 音频 + A8 新杯过滤 + 3D 图片 + ESP + …）
 
 Lua 5.5.1 已编入 `PukeyTrainerOverlay.dll`（源码在 `vendor/lua-5.5.1`）。
 **参数和脚本同目录：`C:\Users\Public\PGSTMod\`**（可在“杂项”的配置路径输入框改成自定义路径；脚本目录跟随该 ini 的父目录）。
@@ -199,6 +199,13 @@ end)
 - 实测（PID 17704，build_v306）：`MEDIA: video reader 640x360 NV12 reportedStride=640 frameMs=33.367 duration=10.22s`；`audio PCM channels=2 rate=44100 bits=16 bytes=1806336 dur=10.24s`；`first frame NV12 pitch=640 rows=368 len=353280`；autoplay true。只读截图确认 360p 画面正常（`notes/v0.30.3_lowres_playback.png`）。切 1080p：`MEDIA: video reader 1918x1078 NV12 reportedStride=1918 frameMs=33.333 duration=141.10s` → `MEDIA: CPU colour-convert downscale x2 -> texture 959x539 (source 1918x1078)` → `first frame NV12 pitch=1920 rows=1088 len=3133440` → 用户实测“播放很牛逼”（流畅）。
 - 停止/重载脚本清理的日志实证：`MEDIA: release video id=1 (lua state stopped)`、`id=2` 于重载前出现；重载后重新加载 id=3/4。v0.30.2 的 `MEDIA: stop video id=... (game window minimized)` 在最小化时触发（需 Present 仍调用 LuaPollVideos）。
 - 仍有小限制：1080p→959×539 是最近邻抽样（质量一般但快），无硬件 DXVA；音视频都在 render thread 上（现在负载已低）；`.webm` 未测。
+
+### `ui.*` 原生独立音频（v0.31.7）
+- `ui.load_audio(path) → id / nil`：直接加载纯音频（例如 `.mp3`），不需要视频轨。用 Media Foundation 的音频 SourceReader 解码为 PCM 并整段缓存在内存；文件不存在或解码失败返回 `nil`，原因写日志。
+- 控制函数：`ui.audio_play(id)`（从头开始，返回 bool）、`ui.audio_stop(id)`、`ui.audio_set_loop(id, bool)`（默认 `true`；播完自动从头再播）、`ui.audio_is_playing(id)`、`ui.audio_duration(id)`（秒）、`ui.audio_pause(id)`、`ui.audio_resume(id)`、`ui.audio_is_paused(id)`。
+- audio id 与 video id 共用同一个媒体表。`audio_*` 是同一底层函数的别名，所以 `ui.video_play/stop/set_loop/is_playing/is_paused/duration` 也接受 audio id；不要对纯 audio id 调用 `ui.video_image` / `ui.video`（没有纹理，不显示）。`video_time` / `video_size` 对纯音频没有意义。
+- 生命周期与视频相同：音视频都挂在加载它的 Lua state 上，脚本停止/重载会停止并释放；游戏窗口最小化时 C++ 会停止所有媒体。恢复窗口后，若要继续播放需要 Lua 再次 `ui.audio_play(id)`。
+- 音频整段 PCM 缓存在内存（与 `ui.load_video` 的音频轨同一机制）；同一路径重复 `ui.load_audio` 返回同一个 id。
 
 **v0.17.0 字体验收**：`font_test.lua` 加载 `C:\Windows\Fonts\msyhbd.ttc` size20；日志 `loaded font ... font=...`、`bold_load=true`。只读截图确认：默认字体正常；`ui.with_font(bold,26)` 的中文/英文粗体 26px 明显可见；`with_font(bold,0)` 正常；回调结束后下面恢复默认字体，无崩溃、`Lua error=0`。
 

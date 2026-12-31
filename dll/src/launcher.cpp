@@ -544,7 +544,7 @@ void CreateControls(HWND hWnd) {
                          DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
     if (!g_font) g_font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
 
-    MakeControl(L"STATIC", L"PGST Mod 启动器  ·  v0.31.6", WS_VISIBLE | SS_LEFT, 18, 14, 600, 26, nullptr);
+    MakeControl(L"STATIC", L"PGST Mod 启动器  ·  v0.31.7", WS_VISIBLE | SS_LEFT, 18, 14, 600, 26, nullptr);
     MakeControl(L"STATIC", L"内置 PukeyTrainerOverlay.dll。启动游戏（Steam appid 4150720）并注入。", WS_VISIBLE | SS_LEFT, 18, 44, 680, 22, nullptr);
     MakeControl(L"STATIC", L"游戏 EXE 路径（自动查找，也可修改；用于显示或直接启动回退）", WS_VISIBLE | SS_LEFT, 18, 78, 660, 22, nullptr);
     g_hPath = MakeControl(L"EDIT", L"", WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL | ES_LEFT, 18, 102, 500, 26, reinterpret_cast<HMENU>(IDC_PATH), WS_EX_CLIENTEDGE);
