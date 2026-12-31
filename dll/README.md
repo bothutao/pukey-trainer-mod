@@ -1,6 +1,6 @@
 # PGST Mod — 《酒鬼女神的酒诡》1.0.2.3104（x64）
 
-当前版本：**v0.31.7**（原生 MP3 音频 + A8 新杯识别过滤旧轮残留 + 3D 透视图片变换 + ESP 真 world→screen + CE 式内存值扫描 + …）
+当前版本：**v0.31.8**（原生 MP3 音频 + 起始秒/seek + A8 新杯识别过滤旧轮残留 + 3D 透视图片变换 + ESP 真 world→screen + CE 式内存值扫描 + …）
 
 > PGST = *Pukey Goddess Shot Trick*；技术类别 Internal Trainer / injected DLL Mod（不是独立客户端）。
 
@@ -9,6 +9,11 @@
 - 新增 `ui.load_audio(path)` + `ui.audio_play/stop/set_loop/is_playing/pause/resume/is_paused/duration`。音频条目复用视频的 `LuaVideo` PCM/waveOut 实现，但不需要视频流，也不建 D3D 纹理；MP3 等音频文件可直接加载。
 - 纯音频条目 `audioOnly=true`：`ui.audio_play` 直接写入整段 PCM；`LuaVideoTick` 用 `WHDR_DONE` 判断播完并在 `loop=true` 时重新开始。暂停/恢复、最小化停播、脚本停止释放沿用现有机制。
 - `ui.load_video` 路径没有改动；audio/video id 共用媒体表，`audio_*` 与 `video_*` 为同一组底层函数的别名。
+
+## v0.31.8：音频起始秒 / seek
+
+- `ui.audio_play(id[, startSeconds])`：可选起始秒数，按 PCM byte offset（block 对齐）开始写 waveOut；超过时长按 0 秒。循环播完回到整首开头。
+- `ui.audio_seek(id, seconds)`：对播放中/已暂停的 audio id 跳转并从该位置继续（保持暂停状态）；不在播放/暂停中返回 false；video id 返回 false。
 
 ## v0.30.0–v0.30.2：UI 控件包 + 图片增强 + 音视频（含 tab/alpha/pitch/生命周期修复）
 

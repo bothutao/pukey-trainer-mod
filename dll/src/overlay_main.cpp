@@ -5713,6 +5713,8 @@ struct LuaVideo {
     // v0.31.7: ui.load_audio() entries are audio-only (no video texture/frames).
     // They share this table and the video_* / audio_* control family with ui.load_video().
     bool audioOnly = false;
+    // Audio-only seek offset (PCM byte offset). Always block-aligned. Video entries leave it 0.
+    size_t audioOffsetBytes = 0;
     lua_State* owner = nullptr;
     std::vector<unsigned char> pcm;
     WAVEFORMATEX wfx{};
@@ -6014,8 +6016,9 @@ bool LuaVideoStartAudio(LuaVideo& v) {
         }
     }
     ZeroMemory(&v.waveHdr, sizeof(v.waveHdr));
-    v.waveHdr.lpData = reinterpret_cast<LPSTR>(v.pcm.data());
-    v.waveHdr.dwBufferLength = static_cast<DWORD>(v.pcm.size());
+    const size_t offset = v.audioOnly ? std::min(v.audioOffsetBytes, v.pcm.size()) : 0;
+    v.waveHdr.lpData = reinterpret_cast<LPSTR>(v.pcm.data() + offset);
+    v.waveHdr.dwBufferLength = static_cast<DWORD>(v.pcm.size() - offset);
     MMRESULT mr = waveOutPrepareHeader(v.waveOut, &v.waveHdr, sizeof(WAVEHDR));
     if (mr != MMSYSERR_NOERROR) { Log("MEDIA: waveOutPrepareHeader mmr=%u", static_cast<unsigned>(mr)); return false; }
     mr = waveOutWrite(v.waveOut, &v.waveHdr, sizeof(WAVEHDR));
@@ -6033,6 +6036,8 @@ void LuaVideoTick(LuaVideo& v) {
         if (!v.waveOut) { v.playing = false; return; }
         if (v.waveHdr.dwFlags & WHDR_DONE) {
             if (v.loop) {
+                // Seek only affects the current pass; the next loop starts at track start.
+                v.audioOffsetBytes = 0;
                 if (!LuaVideoStartAudio(v)) v.playing = false;
             } else {
                 v.playing = false;
@@ -6183,9 +6188,24 @@ int LuaUIVideoPlay(lua_State* L) {
     v->playing = false;
     v->paused = false;
     if (v->audioOnly) {
+        // v0.31.8: ui.audio_play(id[, startSeconds]) starts from a PCM offset.
+        double startSec = 0.0;
+        if (!lua_isnoneornil(L, 2)) startSec = luaL_checknumber(L, 2);
+        size_t offset = 0;
+        if (startSec > 0.0 && v->wfx.nAvgBytesPerSec > 0 && !v->pcm.empty()) {
+            const double bytes = startSec * static_cast<double>(v->wfx.nAvgBytesPerSec);
+            if (bytes < static_cast<double>(v->pcm.size())) {
+                offset = static_cast<size_t>(bytes);
+                const size_t align = v->wfx.nBlockAlign > 0 ? v->wfx.nBlockAlign : 1;
+                offset -= offset % align;
+            }
+        }
+        v->audioOffsetBytes = offset;
         if (!LuaVideoStartAudio(*v)) { lua_pushboolean(L, 0); return 1; }
         v->playing = true;
         v->lastTimestampSec = 0.0;
+        Log("MEDIA: audio-only play start=%.2fs offset=%zu/%zu loop=%d",
+            startSec, offset, v->pcm.size(), v->loop ? 1 : 0);
         lua_pushboolean(L, 1);
         return 1;
     }
@@ -6204,6 +6224,47 @@ int LuaUIVideoStop(lua_State* L) {
     v->paused = false;
     LuaVideoStopAudio(*v);
     return 0;
+}
+
+// v0.31.8: seek audio-only playback while it is playing or paused. Restarts the
+// waveOut buffer at the requested block-aligned PCM offset and keeps play/pause state.
+int LuaUIVideoSeek(lua_State* L) {
+    LuaVideo* v = LuaVideoGet(L, 1);
+    if (!v) return luaL_error(L, "ui.audio_seek: invalid audio id");
+    if (!v->audioOnly) { lua_pushboolean(L, 0); return 1; }
+    double sec = luaL_checknumber(L, 2);
+    if (!(sec > 0.0)) sec = 0.0;
+    if (!v->playing && !v->paused) { lua_pushboolean(L, 0); return 1; }
+    size_t offset = 0;
+    if (sec > 0.0 && v->wfx.nAvgBytesPerSec > 0 && !v->pcm.empty()) {
+        const double bytes = sec * static_cast<double>(v->wfx.nAvgBytesPerSec);
+        if (bytes < static_cast<double>(v->pcm.size())) {
+            offset = static_cast<size_t>(bytes);
+            const size_t align = v->wfx.nBlockAlign > 0 ? v->wfx.nBlockAlign : 1;
+            offset -= offset % align;
+        }
+    }
+    const bool wasPaused = v->paused;
+    v->audioOffsetBytes = offset;
+    LuaVideoStopAudio(*v);
+    if (!LuaVideoStartAudio(*v)) {
+        v->playing = false;
+        v->paused = false;
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+    if (wasPaused) {
+        waveOutPause(v->waveOut);
+        v->playing = false;
+        v->paused = true;
+    } else {
+        v->playing = true;
+        v->paused = false;
+    }
+    Log("MEDIA: audio-only seek start=%.2fs offset=%zu/%zu paused=%d",
+        sec, offset, v->pcm.size(), wasPaused ? 1 : 0);
+    lua_pushboolean(L, 1);
+    return 1;
 }
 
 int LuaUIVideoPause(lua_State* L) {
@@ -6652,7 +6713,7 @@ int LuaInputIsForeground(lua_State* L) {
 }
 
 int LuaPgstVersion(lua_State* L) {
-    lua_pushliteral(L, "0.31.7-lua");
+    lua_pushliteral(L, "0.31.8-lua");
     return 1;
 }
 
@@ -6776,7 +6837,7 @@ void LuaRegisterApi(lua_State* L) {
         {"audio_play", LuaUIVideoPlay}, {"audio_stop", LuaUIVideoStop}, {"audio_set_loop", LuaUIVideoSetLoop},
         {"audio_pause", LuaUIVideoPause}, {"audio_resume", LuaUIVideoResume},
         {"audio_is_playing", LuaUIVideoIsPlaying}, {"audio_is_paused", LuaUIVideoIsPaused},
-        {"audio_duration", LuaUIVideoDuration},
+        {"audio_duration", LuaUIVideoDuration}, {"audio_seek", LuaUIVideoSeek},
         {"style_color", LuaUIStyleColor}, {"style_var", LuaUIStyleVar},
         {nullptr, nullptr}
     };
@@ -8304,7 +8365,7 @@ void DrawOverlay() {
         const ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse;
         if (ImGui::Begin("PGST Mod · 酒鬼女神的酒诡", nullptr, flags)) {
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.00f, 0.56f, 0.74f, 1.0f));
-            ImGui::TextUnformatted("PGST Mod  v0.31.7");
+            ImGui::TextUnformatted("PGST Mod  v0.31.8");
             ImGui::PopStyleColor();
 
             const bool hp = (*g_hookPlayerSlot != 0);
@@ -8768,7 +8829,7 @@ DWORD WINAPI InitThread(LPVOID) {
         g_ui[0].lockCurrent ? 1 : 0, g_ui[0].forceMax ? 1 : 0,
         g_ui[1].lockCurrent ? 1 : 0, g_ui[1].forceMax ? 1 : 0,
         g_cupUi.hold[0] ? 1 : 0, g_cupUi.hold[1] ? 1 : 0, g_cupUi.hold[2] ? 1 : 0);
-    Log("PGST Mod v0.31.7 loaded. host=%ls base=%llX self=%p",
+    Log("PGST Mod v0.31.8 loaded. host=%ls base=%llX self=%p",
         hostPath, (unsigned long long)g_moduleBase, g_self);
     if (wcsstr(hostPath, L"PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe") == nullptr) {
         Log("ERROR: wrong host process.");
