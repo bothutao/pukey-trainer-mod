@@ -32,6 +32,7 @@ Lua 5.5.1 · Dear ImGui 1.93.1 · Windows x64 · **v0.31.8**
 | `dll/` | overlay、启动器源码与 CMake 构建脚本 |
 | `LUA_API.md` | Lua API 参考（v0.31.x） |
 | `scripts/` | 示例 / 全功能测试 / 调试脚本与素材；`all_features_test.lua` 是一键测试面板 |
+| `lua/` | 音乐盒 Lua、说明、授权声明和 `assets/music_box/` 的 15 首 MP3 |
 | `tools/embed_resource.py` | 构建后把 DLL 作为 `RT_RCDATA` 资源 id 101 嵌入启动器 exe |
 | `vendor/lua-5.5.1/` | 内嵌 Lua 5.5.1 源码 |
 | `imgui-1.93.1/` | Dear ImGui 1.93.1 源码 |
@@ -75,6 +76,11 @@ all_features_test.lua=1
 
 `all_features_test.lua` 是非破坏性的全功能面板：游戏状态读数、A8 过滤后的三只酒杯、ImGui 控件/表格/图表、GIF/内存纹理/UV/九宫格/自定义字体、3D 透视图片、音视频、内存扫描、UE 反射、绝对鼠标与锁定位置点击测试。
 
+## 音乐盒 Lua
+
+`lua/music_box.lua` 是 v0.31.8 原生音频 API 的状态音乐盒脚本：按拼酒状态切换音乐，只有 Main menu 循环。  
+用法、目录和曲目对应表见 [`lua/README.md`](lua/README.md)；音乐来源与授权说明见 [`lua/MP3_NOTICE.md`](lua/MP3_NOTICE.md)。
+
 ## 已知限制
 
 - 依赖当前游戏版本 **1.0.2.3104** 的偏移/对象名/UFunction 布局；游戏更新后可能需要重新适配。
@@ -112,5 +118,6 @@ python tools/embed_resource.py dll/build/Release/PGSTLauncher.exe dll/build/Rele
 
 - **本项目原创代码与脚本**：MIT License，见 [LICENSE](LICENSE)。
 - **第三方组件**：Lua 5.5.1（MIT）、Dear ImGui 1.93.1（MIT）、inspect.lua（MIT）、dkjson（MIT）；版权和许可证全文见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 `licenses/`。
+- **音乐盒素材**：ISOxo / NIGHTMODE “INHUMAN” CS2 Music Kit 的 MP3 位于 `lua/assets/music_box/`，不适用本项目 MIT 许可证；来源、署名和授权说明见 [lua/MP3_NOTICE.md](lua/MP3_NOTICE.md)。
 - **游戏相关内容**：游戏名称、角色、截图和游戏内其它素材的权利归原开发商/发行商所有，仅用于展示本 Mod；不在本项目 MIT 许可范围内。若权利人要求，会移除相关内容。
 - **Windows 系统 DLL**：不随仓库分发。
